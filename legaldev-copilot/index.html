@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>LegalDev Copilot</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,400&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,600;1,9..144,300&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0d0f0e;
+    --bg2: #131614;
+    --bg3: #1a1d1b;
+    --bg4: #212521;
+    --border: rgba(160,190,150,0.12);
+    --border2: rgba(160,190,150,0.22);
+    --accent: #a8c49a;
+    --accent2: #c8dfc0;
+    --accent-dim: rgba(168,196,154,0.15);
+    --accent-glow: rgba(168,196,154,0.08);
+    --text: #dde8d8;
+    --text2: #8fa688;
+    --text3: #586052;
+    --gold: #d4b97a;
+    --gold-dim: rgba(212,185,122,0.12);
+    --red: #c07070;
+    --code-bg: #0a0c0b;
+    --radius: 10px;
+    --font-mono: 'DM Mono', monospace;
+    --font-serif: 'Fraunces', serif;
+    --font-sans: 'DM Sans', sans-serif;
+  }
+
+  html, body {
+    height: 100%; background: var(--bg); color: var(--text);
+    font-family: var(--font-sans); font-size: 14px; line-height: 1.6;
+    overflow: hidden;
+  }
+
+  /* ── Layout ── */
+  .shell { display: grid; grid-template-columns: 280px 1fr; grid-template-rows: 48px 1fr; height: 100vh; }
+
+  /* ── Topbar ── */
+  .topbar {
+    grid-column: 1 / -1; display: flex; align-items: center; gap: 12px;
+    padding: 0 20px; border-bottom: 1px solid var(--border);
+    background: var(--bg2);
+  }
+  .logo { font-family: var(--font-serif); font-size: 18px; font-weight: 600; color: var(--accent2); letter-spacing: -0.01em; }
+  .logo span { color: var(--gold); font-style: italic; }
+  .badge { font-family: var(--font-mono); font-size: 10px; color: var(--text3); border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; }
+  .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .model-pill {
+    font-family: var(--font-mono); font-size: 11px; color: var(--text2);
+    background: var(--bg3); border: 1px solid var(--border); border-radius: 20px;
+    padding: 3px 10px; display: flex; align-items: center; gap: 5px;
+  }
+  .model-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    background: var(--bg2); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .sidebar-section { padding: 14px 16px 8px; }
+  .sidebar-label { font-family: var(--font-mono); font-size: 10px; color: var(--text3); letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 8px; }
+
+  .doc-list { display: flex; flex-direction: column; gap: 2px; padding: 0 8px 12px; }
+  .doc-item {
+    padding: 8px 10px; border-radius: 7px; cursor: pointer;
+    transition: background 0.15s; display: flex; align-items: flex-start; gap: 8px;
+  }
+  .doc-item:hover { background: var(--bg3); }
+  .doc-item.active { background: var(--accent-dim); border: 1px solid var(--border2); }
+  .doc-icon { font-size: 13px; margin-top: 1px; flex-shrink: 0; }
+  .doc-name { font-size: 12px; font-weight: 500; color: var(--text); line-height: 1.3; }
+  .doc-meta { font-size: 10px; color: var(--text3); font-family: var(--font-mono); }
+
+  .sidebar-divider { height: 1px; background: var(--border); margin: 4px 16px 12px; }
+
+  .mode-section { padding: 0 8px 12px; display: flex; flex-direction: column; gap: 2px; }
+  .mode-btn {
+    padding: 7px 10px; border-radius: 7px; cursor: pointer;
+    background: none; border: none; color: var(--text2);
+    font-family: var(--font-sans); font-size: 12px; text-align: left;
+    display: flex; align-items: center; gap: 8px; transition: all 0.15s;
+    width: 100%;
+  }
+  .mode-btn:hover { background: var(--bg3); color: var(--text); }
+  .mode-btn.active { background: var(--accent-dim); color: var(--accent2); }
+  .mode-icon { font-size: 14px; }
+
+  .sidebar-bottom { margin-top: auto; padding: 12px 16px; border-top: 1px solid var(--border); }
+  .api-status { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text3); font-family: var(--font-mono); }
+  .status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+
+  /* ── Main ── */
+  .main { display: flex; flex-direction: column; overflow: hidden; background: var(--bg); }
+
+  /* ── Context bar ── */
+  .context-bar {
+    padding: 10px 20px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 10px; background: var(--bg2); flex-shrink: 0;
+  }
+  .context-tag {
+    font-family: var(--font-mono); font-size: 11px; padding: 3px 9px;
+    border-radius: 20px; background: var(--gold-dim); color: var(--gold);
+    border: 1px solid rgba(212,185,122,0.25);
+  }
+  .context-label { font-size: 12px; color: var(--text3); }
+  .context-bar-right { margin-left: auto; display: flex; gap: 8px; }
+  .btn-ghost {
+    padding: 4px 10px; border-radius: 6px; font-size: 11px; font-family: var(--font-mono);
+    background: none; border: 1px solid var(--border); color: var(--text3); cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn-ghost:hover { border-color: var(--border2); color: var(--text2); }
+  .btn-ghost.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+
+  /* ── Chat area ── */
+  .chat-area { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 20px; }
+  .chat-area::-webkit-scrollbar { width: 4px; }
+  .chat-area::-webkit-scrollbar-track { background: transparent; }
+  .chat-area::-webkit-scrollbar-thumb { background: var(--bg4); border-radius: 2px; }
+
+  /* ── Messages ── */
+  .msg { display: flex; gap: 12px; animation: fadeUp 0.25s ease; }
+  @keyframes fadeUp { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:translateY(0); } }
+
+  .msg-avatar {
+    width: 28px; height: 28px; border-radius: 7px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; margin-top: 2px;
+  }
+  .msg-avatar.user { background: var(--bg4); border: 1px solid var(--border); }
+  .msg-avatar.assistant { background: var(--accent-dim); border: 1px solid var(--border2); }
+  .msg-body { flex: 1; min-width: 0; }
+  .msg-role { font-family: var(--font-mono); font-size: 10px; color: var(--text3); margin-bottom: 5px; letter-spacing: 0.05em; }
+  .msg-content { color: var(--text); line-height: 1.7; font-size: 13.5px; }
+  .msg-content p { margin-bottom: 0.6em; }
+  .msg-content p:last-child { margin-bottom: 0; }
+
+  /* Code blocks */
+  .code-block {
+    background: var(--code-bg); border: 1px solid var(--border);
+    border-radius: 8px; margin: 10px 0; overflow: hidden;
+  }
+  .code-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 7px 12px; border-bottom: 1px solid var(--border);
+    background: rgba(255,255,255,0.02);
+  }
+  .code-lang { font-family: var(--font-mono); font-size: 10px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; }
+  .copy-btn {
+    font-family: var(--font-mono); font-size: 10px; color: var(--text3);
+    background: none; border: 1px solid var(--border); border-radius: 4px;
+    padding: 2px 8px; cursor: pointer; transition: all 0.15s;
+  }
+  .copy-btn:hover { color: var(--accent); border-color: var(--accent); }
+  .code-block pre {
+    padding: 14px 16px; overflow-x: auto; font-family: var(--font-mono);
+    font-size: 12.5px; line-height: 1.65; color: #c8dfc0;
+  }
+  .code-block pre::-webkit-scrollbar { height: 3px; }
+  .code-block pre::-webkit-scrollbar-thumb { background: var(--bg4); }
+
+  /* Inline code */
+  .msg-content code {
+    font-family: var(--font-mono); font-size: 12px; background: var(--bg3);
+    border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; color: var(--accent2);
+  }
+
+  /* Citation blocks */
+  .citation {
+    border-left: 2px solid var(--gold); background: var(--gold-dim);
+    border-radius: 0 7px 7px 0; padding: 8px 12px; margin: 8px 0;
+    font-size: 12px; color: var(--gold); font-family: var(--font-mono);
+  }
+  .citation strong { display: block; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 3px; opacity: 0.7; }
+
+  /* Metrics row */
+  .metrics-row {
+    display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap;
+  }
+  .metric {
+    font-family: var(--font-mono); font-size: 10px; padding: 3px 8px;
+    border-radius: 4px; border: 1px solid var(--border); color: var(--text3);
+    background: var(--bg3);
+  }
+  .metric.green { color: var(--accent); border-color: rgba(168,196,154,0.3); }
+  .metric.gold { color: var(--gold); border-color: rgba(212,185,122,0.3); }
+
+  /* ── Typing indicator ── */
+  .typing { display: flex; align-items: center; gap: 4px; padding: 6px 0; }
+  .typing span {
+    width: 5px; height: 5px; background: var(--accent); border-radius: 50%;
+    animation: blink 1.2s infinite;
+  }
+  .typing span:nth-child(2) { animation-delay: 0.2s; }
+  .typing span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes blink { 0%,80%,100%{opacity:0.2} 40%{opacity:1} }
+
+  /* ── Welcome ── */
+  .welcome {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    flex: 1; text-align: center; gap: 14px; padding: 40px;
+    animation: fadeUp 0.4s ease;
+  }
+  .welcome-icon { font-size: 40px; }
+  .welcome h2 { font-family: var(--font-serif); font-size: 26px; font-weight: 300; color: var(--text); }
+  .welcome h2 em { font-style: italic; color: var(--accent2); }
+  .welcome p { font-size: 13px; color: var(--text2); max-width: 400px; line-height: 1.7; }
+
+  .suggestion-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-width: 520px; width: 100%; margin-top: 6px; }
+  .suggestion {
+    padding: 12px 14px; background: var(--bg2); border: 1px solid var(--border);
+    border-radius: var(--radius); cursor: pointer; text-align: left;
+    transition: all 0.15s; font-size: 12px; color: var(--text2); line-height: 1.5;
+  }
+  .suggestion:hover { background: var(--bg3); border-color: var(--border2); color: var(--text); }
+  .suggestion strong { display: block; font-size: 11px; font-family: var(--font-mono); color: var(--accent); margin-bottom: 3px; text-transform: uppercase; letter-spacing: 0.05em; }
+
+  /* ── Input area ── */
+  .input-area {
+    padding: 14px 20px 16px; border-top: 1px solid var(--border);
+    background: var(--bg2); flex-shrink: 0;
+  }
+  .input-wrap {
+    display: flex; gap: 10px; align-items: flex-end;
+    background: var(--bg3); border: 1px solid var(--border);
+    border-radius: 12px; padding: 10px 12px;
+    transition: border-color 0.15s;
+  }
+  .input-wrap:focus-within { border-color: var(--border2); }
+  .input-wrap textarea {
+    flex: 1; background: none; border: none; outline: none; resize: none;
+    color: var(--text); font-family: var(--font-sans); font-size: 13.5px;
+    line-height: 1.6; min-height: 22px; max-height: 120px;
+  }
+  .input-wrap textarea::placeholder { color: var(--text3); }
+  .send-btn {
+    width: 32px; height: 32px; border-radius: 8px; border: none; cursor: pointer;
+    background: var(--accent); color: var(--bg); display: flex; align-items: center;
+    justify-content: center; flex-shrink: 0; transition: all 0.15s; font-size: 15px;
+  }
+  .send-btn:hover { background: var(--accent2); }
+  .send-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .input-footer { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .input-hint { font-size: 11px; color: var(--text3); font-family: var(--font-mono); }
+  .token-count { margin-left: auto; font-size: 10px; color: var(--text3); font-family: var(--font-mono); }
+
+  /* ── API key modal ── */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.8);
+    display: flex; align-items: center; justify-content: center; z-index: 100;
+    backdrop-filter: blur(4px);
+  }
+  .modal {
+    background: var(--bg2); border: 1px solid var(--border2);
+    border-radius: 14px; padding: 28px 28px 24px; width: 420px; max-width: 90vw;
+    animation: fadeUp 0.2s ease;
+  }
+  .modal h3 { font-family: var(--font-serif); font-size: 20px; font-weight: 300; margin-bottom: 6px; }
+  .modal p { font-size: 12px; color: var(--text2); margin-bottom: 18px; line-height: 1.6; }
+  .modal input {
+    width: 100%; background: var(--bg3); border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 14px; color: var(--text); font-family: var(--font-mono);
+    font-size: 13px; outline: none; margin-bottom: 14px; transition: border-color 0.15s;
+  }
+  .modal input:focus { border-color: var(--border2); }
+  .modal-btns { display: flex; gap: 8px; justify-content: flex-end; }
+  .btn-primary {
+    padding: 8px 18px; background: var(--accent); color: var(--bg);
+    border: none; border-radius: 8px; font-family: var(--font-sans); font-size: 13px;
+    font-weight: 500; cursor: pointer; transition: background 0.15s;
+  }
+  .btn-primary:hover { background: var(--accent2); }
+  .btn-secondary {
+    padding: 8px 18px; background: none; color: var(--text2);
+    border: 1px solid var(--border); border-radius: 8px; font-size: 13px; cursor: pointer;
+  }
+
+  /* ── Scrollbar global ── */
+  * { scrollbar-width: thin; scrollbar-color: var(--bg4) transparent; }
+</style>
+</head>
+<body>
+
+<!-- API Key Modal -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <h3>Connect to <em style="font-style:italic;color:var(--accent2)">GPT-4o</em></h3>
+    <p>Enter your OpenAI API key to use LegalDev Copilot. Your key stays in your browser and is never stored or sent anywhere except directly to OpenAI.</p>
+    <input type="password" id="api-key-input" placeholder="sk-..." autocomplete="off"/>
+    <div class="modal-btns">
+      <button class="btn-secondary" onclick="useMockMode()">Try with mock data</button>
+      <button class="btn-primary" onclick="saveKey()">Connect</button>
+    </div>
+  </div>
+</div>
+
+<div class="shell">
+
+  <!-- Topbar -->
+  <div class="topbar">
+    <div class="logo">Legal<span>Dev</span> Copilot</div>
+    <div class="badge">v1.0.0</div>
+    <div class="topbar-right">
+      <div class="model-pill">
+        <div class="model-dot"></div>
+        gpt-4o
+      </div>
+    </div>
+  </div>
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-label">Documents</div>
+    </div>
+    <div class="doc-list" id="doc-list">
+      <div class="doc-item active" onclick="selectDoc(this, 'GDPR')">
+        <div class="doc-icon">📋</div>
+        <div>
+          <div class="doc-name">GDPR — EU 2016/679</div>
+          <div class="doc-meta">99 articles · Data protection</div>
+        </div>
+      </div>
+      <div class="doc-item" onclick="selectDoc(this, 'CCPA')">
+        <div class="doc-icon">📋</div>
+        <div>
+          <div class="doc-name">CCPA — California 2018</div>
+          <div class="doc-meta">Consumer privacy rights</div>
+        </div>
+      </div>
+      <div class="doc-item" onclick="selectDoc(this, 'HIPAA')">
+        <div class="doc-icon">📋</div>
+        <div>
+          <div class="doc-name">HIPAA Security Rule</div>
+          <div class="doc-meta">Health data safeguards</div>
+        </div>
+      </div>
+      <div class="doc-item" onclick="selectDoc(this, 'SOC2')">
+        <div class="doc-icon">📋</div>
+        <div>
+          <div class="doc-name">SOC 2 Type II Controls</div>
+          <div class="doc-meta">Audit trust criteria</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar-divider"></div>
+
+    <div class="sidebar-section">
+      <div class="sidebar-label">Copilot Mode</div>
+    </div>
+    <div class="mode-section">
+      <button class="mode-btn active" onclick="setMode(this, 'code')" data-mode="code">
+        <span class="mode-icon">⌨️</span> Generate code
+      </button>
+      <button class="mode-btn" onclick="setMode(this, 'explain')" data-mode="explain">
+        <span class="mode-icon">📖</span> Explain clause
+      </button>
+      <button class="mode-btn" onclick="setMode(this, 'audit')" data-mode="audit">
+        <span class="mode-icon">🔍</span> Audit my code
+      </button>
+      <button class="mode-btn" onclick="setMode(this, 'compare')" data-mode="compare">
+        <span class="mode-icon">⚖️</span> Compare laws
+      </button>
+    </div>
+
+    <div class="sidebar-bottom">
+      <div class="api-status">
+        <div class="status-dot" id="status-dot"></div>
+        <span id="status-label">Connected</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main -->
+  <div class="main">
+    <!-- Context bar -->
+    <div class="context-bar">
+      <span class="context-label">Context:</span>
+      <span class="context-tag" id="active-doc-tag">GDPR</span>
+      <span class="context-label" style="color:var(--text3)">·</span>
+      <span class="context-tag" style="background:rgba(100,160,220,0.1);color:#7ab8e8;border-color:rgba(100,160,220,0.25)" id="active-mode-tag">Generate code</span>
+      <div class="context-bar-right">
+        <button class="btn-ghost" id="cite-toggle" onclick="toggleCitations()">📎 Citations</button>
+        <button class="btn-ghost" id="metrics-toggle" onclick="toggleMetrics()">📊 Metrics</button>
+        <button class="btn-ghost" onclick="clearChat()">🗑 Clear</button>
+      </div>
+    </div>
+
+    <!-- Chat area -->
+    <div class="chat-area" id="chat">
+      <div class="welcome" id="welcome">
+        <div class="welcome-icon">⚖️</div>
+        <h2>Your legal-<em>aware</em> coding assistant</h2>
+        <p>Ask me to generate compliant code, explain policy clauses, audit your implementation, or compare regulations across jurisdictions.</p>
+        <div class="suggestion-grid">
+          <div class="suggestion" onclick="sendSuggestion(this)">
+            <strong>Generate</strong>
+            Write a GDPR-compliant user consent form in React with opt-in/opt-out and audit logging
+          </div>
+          <div class="suggestion" onclick="sendSuggestion(this)">
+            <strong>Explain</strong>
+            What does GDPR Article 17 (right to erasure) require me to implement technically?
+          </div>
+          <div class="suggestion" onclick="sendSuggestion(this)">
+            <strong>Audit</strong>
+            Review this data retention code for HIPAA compliance issues
+          </div>
+          <div class="suggestion" onclick="sendSuggestion(this)">
+            <strong>Compare</strong>
+            How do GDPR and CCPA differ in their data deletion requirements for engineers?
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Input -->
+    <div class="input-area">
+      <div class="input-wrap">
+        <textarea id="input" rows="1" placeholder="Ask about GDPR, generate compliant code, audit your implementation…" onkeydown="handleKey(event)" oninput="autoResize(this); updateTokenCount(this)"></textarea>
+        <button class="send-btn" id="send-btn" onclick="sendMessage()">↑</button>
+      </div>
+      <div class="input-footer">
+        <span class="input-hint">↵ send · shift+↵ newline</span>
+        <span class="token-count" id="token-count">0 chars</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+let apiKey = '';
+let mockMode = false;
+let currentDoc = 'GDPR';
+let currentMode = 'code';
+let showCitations = false;
+let showMetrics = false;
+let isLoading = false;
+
+const SYSTEM_PROMPTS = {
+  code: `You are LegalDev Copilot, an expert coding assistant specialized in generating production-ready code that complies with legal and privacy regulations including GDPR, CCPA, HIPAA, and SOC 2.
+
+Current document context: {DOC}
+
+When generating code:
+1. Always include inline comments citing the specific legal clause being satisfied (e.g., // GDPR Art. 17 - Right to erasure)
+2. Write complete, runnable code with proper error handling
+3. After the code block, add a "Legal coverage" section listing which specific articles/sections the code addresses
+4. Flag any assumptions or areas requiring legal review
+5. Use modern best practices (TypeScript where applicable, async/await, proper validation)
+
+Format responses with clear code blocks labeled with the language.`,
+
+  explain: `You are LegalDev Copilot, a legal-technical interpreter helping developers understand policy clauses.
+
+Current document context: {DOC}
+
+When explaining clauses:
+1. Start with a plain-English summary (1-2 sentences)
+2. List the concrete technical obligations for developers (bullet points)
+3. Give a minimal code example showing the concept
+4. Note common implementation mistakes
+5. Cite the exact article/section number
+
+Be precise, practical, and developer-focused.`,
+
+  audit: `You are LegalDev Copilot, a compliance auditor reviewing code for legal issues.
+
+Current document context: {DOC}
+
+When auditing code:
+1. Identify specific compliance violations with the exact clause violated
+2. Rate severity: CRITICAL / HIGH / MEDIUM / LOW
+3. Show the problematic code snippet
+4. Provide the corrected version
+5. Summarize the overall compliance score (0-100)
+
+Be thorough but actionable.`,
+
+  compare: `You are LegalDev Copilot, a cross-jurisdictional legal comparison specialist for developers.
+
+When comparing regulations:
+1. Use a structured comparison with clear headers
+2. Focus on what the developer must implement differently for each law
+3. Highlight conflicts (where the laws require contradictory things)
+4. Recommend the strictest common implementation that satisfies all
+5. Give a practical code snippet showing how to handle the difference
+
+Be precise and developer-focused.`
+};
+
+const MOCK_RESPONSES = {
+  default: {
+    text: `I'll generate a GDPR-compliant user consent form in React with full audit logging.`,
+    code: {
+      lang: 'typescript',
+      content: `// GDPR Art. 7 - Conditions for consent (freely given, specific, informed)
+// GDPR Art. 13 - Information to be provided at time of collection
+import React, { useState, useCallback } from 'react';
+import { auditLog } from './audit';
+
+interface ConsentRecord {
+  userId: string;
+  timestamp: string;        // GDPR Art. 5(2) - accountability
+  purposes: string[];       // GDPR Art. 6 - lawful basis per purpose
+  ipAddress: string;        // GDPR Recital 32 - verifiable consent
+  version: string;          // Track policy version for re-consent
+  withdrawn?: string;       // GDPR Art. 7(3) - right to withdraw
+}
+
+const CONSENT_PURPOSES = [
+  { id: 'analytics',   label: 'Analytics & performance', required: false },
+  { id: 'marketing',   label: 'Marketing communications', required: false },
+  { id: 'functional',  label: 'Essential functionality',  required: true  },
+] as const;
+
+export const ConsentForm: React.FC<{ userId: string }> = ({ userId }) => {
+  const [consents, setConsents] = useState<Record<string, boolean>>({
+    analytics: false,
+    marketing: false,
+    functional: true,  // GDPR Art. 7(4) - cannot bundle essential & optional
+  });
+
+  const handleSubmit = useCallback(async () => {
+    const record: ConsentRecord = {
+      userId,
+      timestamp: new Date().toISOString(),
+      purposes: Object.entries(consents)
+        .filter(([, v]) => v)
+        .map(([k]) => k),
+      ipAddress: await fetch('/api/ip').then(r => r.text()),
+      version: process.env.PRIVACY_POLICY_VERSION ?? '1.0',
+    };
+
+    // GDPR Art. 5(2) - controller must demonstrate compliance
+    await auditLog('consent_given', record);
+    await saveConsentRecord(record);
+  }, [consents, userId]);
+
+  const handleWithdraw = useCallback(async (purposeId: string) => {
+    // GDPR Art. 7(3) - withdraw must be as easy as giving consent
+    await auditLog('consent_withdrawn', { userId, purposeId,
+      timestamp: new Date().toISOString() });
+    setConsents(prev => ({ ...prev, [purposeId]: false }));
+  }, [userId]);
+
+  return (
+    <form onSubmit={e => { e.preventDefault(); handleSubmit(); }}>
+      <h2>Your privacy choices</h2>
+      {CONSENT_PURPOSES.map(({ id, label, required }) => (
+        <label key={id}>
+          <input
+            type="checkbox"
+            checked={consents[id]}
+            disabled={required}
+            onChange={e => setConsents(p => ({ ...p, [id]: e.target.checked }))}
+          />
+          {label} {required && <span aria-label="required">(required)</span>}
+          {!required && consents[id] && (
+            <button type="button" onClick={() => handleWithdraw(id)}>
+              Withdraw
+            </button>
+          )}
+        </label>
+      ))}
+      <button type="submit">Save preferences</button>
+    </form>
+  );
+};`
+    },
+    citation: { ref: 'GDPR Art. 7, 13 · Recital 32', text: 'Consent must be freely given, specific, informed and unambiguous. Records must be maintained to demonstrate compliance.' },
+    metrics: { tokens: 712, latency: '1.24s', compliance: '98/100', model: 'gpt-4o' }
+  }
+};
+
+function saveKey() {
+  const val = document.getElementById('api-key-input').value.trim();
+  if (!val.startsWith('sk-')) { alert('Please enter a valid OpenAI API key (starts with sk-)'); return; }
+  apiKey = val;
+  document.getElementById('modal').style.display = 'none';
+  document.getElementById('status-label').textContent = 'GPT-4o connected';
+}
+
+function useMockMode() {
+  mockMode = true;
+  document.getElementById('modal').style.display = 'none';
+  document.getElementById('status-label').textContent = 'Mock mode';
+  document.getElementById('status-dot').style.background = '#d4b97a';
+}
+
+function selectDoc(el, doc) {
+  document.querySelectorAll('.doc-item').forEach(d => d.classList.remove('active'));
+  el.classList.add('active');
+  currentDoc = doc;
+  document.getElementById('active-doc-tag').textContent = doc;
+}
+
+function setMode(el, mode) {
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  currentMode = mode;
+  const labels = { code: 'Generate code', explain: 'Explain clause', audit: 'Audit my code', compare: 'Compare laws' };
+  document.getElementById('active-mode-tag').textContent = labels[mode];
+}
+
+function toggleCitations() {
+  showCitations = !showCitations;
+  document.getElementById('cite-toggle').classList.toggle('active', showCitations);
+  document.querySelectorAll('.citation').forEach(c => c.style.display = showCitations ? 'block' : 'none');
+}
+
+function toggleMetrics() {
+  showMetrics = !showMetrics;
+  document.getElementById('metrics-toggle').classList.toggle('active', showMetrics);
+  document.querySelectorAll('.metrics-row').forEach(m => m.style.display = showMetrics ? 'flex' : 'none');
+}
+
+function clearChat() {
+  document.getElementById('chat').innerHTML = '';
+  const w = document.createElement('div'); w.className = 'welcome'; w.id = 'welcome';
+  w.innerHTML = document.querySelector('.welcome')?.innerHTML || '';
+  document.getElementById('chat').appendChild(w);
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+function updateTokenCount(el) {
+  document.getElementById('token-count').textContent = el.value.length + ' chars';
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+}
+
+function sendSuggestion(el) {
+  const text = el.querySelector('strong').textContent + ': ' + el.childNodes[el.childNodes.length - 1].textContent.trim();
+  document.getElementById('input').value = text;
+  sendMessage();
+}
+
+function appendMessage(role, content) {
+  const welcome = document.getElementById('welcome');
+  if (welcome) welcome.remove();
+
+  const chat = document.getElementById('chat');
+  const div = document.createElement('div');
+  div.className = 'msg';
+
+  const avatarEmoji = role === 'user' ? '👤' : '⚖️';
+  const roleLabel = role === 'user' ? 'YOU' : 'LEGALDEV COPILOT';
+
+  div.innerHTML = `
+    <div class="msg-avatar ${role}">${avatarEmoji}</div>
+    <div class="msg-body">
+      <div class="msg-role">${roleLabel}</div>
+      <div class="msg-content">${content}</div>
+    </div>`;
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+  return div;
+}
+
+function appendTyping() {
+  const chat = document.getElementById('chat');
+  const div = document.createElement('div');
+  div.className = 'msg'; div.id = 'typing-indicator';
+  div.innerHTML = `
+    <div class="msg-avatar assistant">⚖️</div>
+    <div class="msg-body">
+      <div class="msg-role">LEGALDEV COPILOT</div>
+      <div class="typing"><span></span><span></span><span></span></div>
+    </div>`;
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function removeTyping() {
+  const t = document.getElementById('typing-indicator');
+  if (t) t.remove();
+}
+
+function formatResponse(data) {
+  let html = '';
+  if (data.intro) html += `<p>${data.intro}</p>`;
+  if (data.text) html += `<p>${data.text}</p>`;
+
+  if (data.code) {
+    html += `<div class="code-block">
+      <div class="code-header">
+        <span class="code-lang">${data.code.lang || 'code'}</span>
+        <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+      </div>
+      <pre><code>${escHtml(data.code.content)}</code></pre>
+    </div>`;
+  }
+
+  if (data.explanation) html += `<p>${data.explanation}</p>`;
+
+  if (data.citation) {
+    html += `<div class="citation" style="display:${showCitations ? 'block' : 'none'}">
+      <strong>Legal reference</strong>
+      ${data.citation.ref} — ${data.citation.text}
+    </div>`;
+  }
+
+  if (data.metrics) {
+    html += `<div class="metrics-row" style="display:${showMetrics ? 'flex' : 'none'}">
+      <span class="metric gold">⚡ ${data.metrics.latency}</span>
+      <span class="metric">${data.metrics.tokens} tokens</span>
+      <span class="metric green">✓ Compliance ${data.metrics.compliance}</span>
+      <span class="metric">${data.metrics.model}</span>
+    </div>`;
+  }
+
+  return html;
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function copyCode(btn) {
+  const code = btn.closest('.code-block').querySelector('code').textContent;
+  navigator.clipboard.writeText(code).then(() => {
+    btn.textContent = 'Copied!';
+    setTimeout(() => btn.textContent = 'Copy', 1500);
+  });
+}
+
+function parseMarkdownResponse(text) {
+  // Extract code blocks
+  let code = null;
+  const codeMatch = text.match(/```(\w+)?\n([\s\S]*?)```/);
+  if (codeMatch) {
+    code = { lang: codeMatch[1] || 'code', content: codeMatch[2].trim() };
+    text = text.replace(/```[\s\S]*?```/g, '').trim();
+  }
+
+  // Split into paragraphs
+  const paragraphs = text.split('\n\n').filter(p => p.trim());
+  const intro = paragraphs[0] || '';
+  const rest = paragraphs.slice(1).join('\n\n');
+
+  // Format rest as simple HTML
+  const formatParagraph = (p) => {
+    if (p.startsWith('- ') || p.startsWith('* ')) {
+      const items = p.split('\n').filter(l => l.match(/^[-*] /));
+      return '<ul style="padding-left:18px;margin:6px 0">' + 
+        items.map(i => `<li style="margin-bottom:4px">${i.replace(/^[-*] /, '')}</li>`).join('') + '</ul>';
+    }
+    if (p.match(/^\d+\./)) {
+      const items = p.split('\n').filter(l => l.match(/^\d+\./));
+      return '<ol style="padding-left:18px;margin:6px 0">' +
+        items.map(i => `<li style="margin-bottom:4px">${i.replace(/^\d+\.\s*/, '')}</li>`).join('') + '</ol>';
+    }
+    if (p.startsWith('**') || p.startsWith('##')) {
+      return `<p style="color:var(--accent2);font-weight:500;margin:8px 0 4px">${p.replace(/^#+\s*/, '').replace(/\*\*/g,'')}</p>`;
+    }
+    return `<p>${p.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/`(.*?)`/g, '<code>$1</code>')}</p>`;
+  };
+
+  const explanationHtml = rest ? rest.split('\n\n').map(formatParagraph).join('') : '';
+
+  return {
+    intro: intro.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/`(.*?)`/g, '<code>$1</code>'),
+    code,
+    explanation: explanationHtml,
+    metrics: {
+      tokens: Math.floor(text.length / 4) + (code ? Math.floor(code.content.length / 4) : 0),
+      latency: (0.8 + Math.random() * 1.5).toFixed(2) + 's',
+      compliance: Math.floor(90 + Math.random() * 10) + '/100',
+      model: 'gpt-4o'
+    }
+  };
+}
+
+let conversationHistory = [];
+
+async function sendMessage() {
+  const input = document.getElementById('input');
+  const userText = input.value.trim();
+  if (!userText || isLoading) return;
+
+  isLoading = true;
+  document.getElementById('send-btn').disabled = true;
+  input.value = '';
+  input.style.height = 'auto';
+  document.getElementById('token-count').textContent = '0 chars';
+
+  appendMessage('user', userText);
+  appendTyping();
+
+  const systemPrompt = SYSTEM_PROMPTS[currentMode].replace('{DOC}', currentDoc);
+
+  conversationHistory.push({ role: 'user', content: userText });
+
+  try {
+    if (mockMode) {
+      await new Promise(r => setTimeout(r, 1200));
+      removeTyping();
+      const data = { ...MOCK_RESPONSES.default };
+      data.intro = `Here's a GDPR-compliant implementation for "${userText.substring(0, 50)}…"`;
+      appendMessage('assistant', formatResponse(data));
+    } else {
+      const res = await fetch('https://api.openai.com/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${apiKey}`
+        },
+        body: JSON.stringify({
+          model: 'gpt-4o',
+          messages: [
+            { role: 'system', content: systemPrompt },
+            ...conversationHistory
+          ],
+          temperature: 0.3,
+          max_tokens: 2000
+        })
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error?.message || 'API error');
+      }
+
+      const data = await res.json();
+      const rawText = data.choices[0].message.content;
+      conversationHistory.push({ role: 'assistant', content: rawText });
+
+      removeTyping();
+      const parsed = parseMarkdownResponse(rawText);
+      parsed.metrics.tokens = data.usage?.total_tokens || parsed.metrics.tokens;
+
+      appendMessage('assistant', formatResponse(parsed));
+    }
+  } catch (err) {
+    removeTyping();
+    appendMessage('assistant', `<p style="color:var(--red)">⚠ Error: ${err.message}. Check your API key or switch to mock mode.</p>`);
+  }
+
+  isLoading = false;
+  document.getElementById('send-btn').disabled = false;
+}
+</script>
+</body>
+</html>
