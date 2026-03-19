@@ -1,7 +1,7 @@
 # LegalDev Copilot
 
 > A production-grade LLM-powered coding assistant for legal and privacy compliance.  
-> Built for the ML Intern (PPO) role — demonstrates: LLM integration, RAG-ready architecture, A/B prompt testing, Prometheus monitoring, and AWS-deployable design.
+> demonstrates: LLM integration, RAG-ready architecture, A/B prompt testing, Prometheus monitoring, and AWS-deployable design.
 
 ---
 
